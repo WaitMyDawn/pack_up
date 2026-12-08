@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "yagen.waitmydawn.pack_up.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "CompoundContainerAccess",
+    "LegacyBlockLootMixin",
+    "LootTableMixin",
+    "legacy.PlayerStorageMixin",
+    "LootrInventoryMixin",
+    "LootrGenerationMixin",
+    "create.official.CreateBeltMixin",
+    "create.official.CreateChuteMixin"
+  ],
+  "client": [
+    "legacy.ContainerInputMixin",
+    "legacy.WorldInputMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "refmap": "pack_up.refmap.json"
+}

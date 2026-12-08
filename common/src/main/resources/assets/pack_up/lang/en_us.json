@@ -1,0 +1,23 @@
+{
+  "item.pack_up.page_container": "Loot Package",
+  "tooltip.pack_up.page_container.summary": "Pages %1$s · Items %2$s",
+  "key.pack_up.group": "Pack Up",
+  "key.category.pack_up.controls": "Pack Up",
+  "key.pack_up.open_menu": "Open Loot Space",
+  "key.pack_up.pack_up": "Pack Chest Loot",
+  "menu.pack_up.title": "Loot Space",
+  "menu.pack_up.previous": "Previous page",
+  "menu.pack_up.next": "Next page",
+  "menu.pack_up.previous_controls": "Left-click for the previous page\nShift + left-click for the first page",
+  "menu.pack_up.next_controls": "Left-click for the next page\nShift + left-click for the last page",
+  "menu.pack_up.page": "Jump to page",
+  "menu.pack_up.package": "Pack loot",
+  "menu.pack_up.package_controls": "Left-click to pack this page\nShift + left-click to pack all pages",
+  "menu.pack_up.sort": "Sort Loot Space",
+  "menu.pack_up.sort_registry": "Registry name ascending",
+  "menu.pack_up.sort_count": "Stack count descending",
+  "menu.pack_up.sort_jei_registry": "JEI bookmarks first, then registry name",
+  "menu.pack_up.sort_jei_count": "JEI bookmarks first, then stack count",
+  "menu.pack_up.sort_controls": "Left-click to sort this page\nShift + left-click to sort each page independently\nRight-click to change sorting mode",
+  "menu.pack_up.take_all": "Shift + right-click to take this item across all pages"
+}

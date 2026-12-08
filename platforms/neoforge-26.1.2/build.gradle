@@ -1,0 +1,19 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+ext.platformLoader = 'neoforge'
+apply from: '../../gradle/platform.gradle'
+apply from: '../../gradle/fml-common.gradle'
+
+neoForge {
+    version = loader_version
+    runs {
+        client { client(); gameDirectory = file('run/client') }
+        server { server(); gameDirectory = file('run/server'); programArgument '--nogui' }
+    }
+    mods {
+        pack_up { sourceSet sourceSets.main }
+    }
+}

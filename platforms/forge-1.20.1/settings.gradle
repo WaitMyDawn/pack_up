@@ -1,0 +1,10 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+        maven { url = 'https://maven.minecraftforge.net/' }
+    }
+}
+rootProject.name = 'pack-up-forge-1.20.1'
+include ':common'
+project(':common').projectDir = file('../../common')

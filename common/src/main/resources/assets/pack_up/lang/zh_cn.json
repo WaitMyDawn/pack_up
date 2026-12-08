@@ -1,0 +1,23 @@
+{
+  "item.pack_up.page_container": "战利品容器",
+  "tooltip.pack_up.page_container.summary": "共%1$s页%2$s个物品",
+  "key.pack_up.group": "打包带走",
+  "key.category.pack_up.controls": "打包带走",
+  "key.pack_up.open_menu": "打开战利品空间",
+  "key.pack_up.pack_up": "打包战利品箱",
+  "menu.pack_up.title": "战利品空间",
+  "menu.pack_up.previous": "上一页",
+  "menu.pack_up.next": "下一页",
+  "menu.pack_up.previous_controls": "左键上一页\nShift + 左键跳到首页",
+  "menu.pack_up.next_controls": "左键下一页\nShift + 左键跳到尾页",
+  "menu.pack_up.page": "跳转到页码",
+  "menu.pack_up.package": "打包战利品",
+  "menu.pack_up.package_controls": "左键打包本页\nShift + 左键打包全部",
+  "menu.pack_up.sort": "整理战利品空间",
+  "menu.pack_up.sort_registry": "注册名升序",
+  "menu.pack_up.sort_count": "堆叠数量降序",
+  "menu.pack_up.sort_jei_registry": "JEI 收藏优先，其余按注册名升序",
+  "menu.pack_up.sort_jei_count": "JEI 收藏优先，其余按堆叠数量降序",
+  "menu.pack_up.sort_controls": "左键整理本页\nShift + 左键逐页整理\n右键切换排序方式",
+  "menu.pack_up.take_all": "Shift + 右键取出所有页的同种物品"
+}

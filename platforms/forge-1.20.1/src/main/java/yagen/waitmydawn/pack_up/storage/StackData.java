@@ -1,0 +1,80 @@
+package yagen.waitmydawn.pack_up.storage;
+
+
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+
+import net.minecraft.world.item.ItemStack;
+import yagen.waitmydawn.pack_up.Platform;
+
+import java.util.List;
+
+public final class StackData {
+    private StackData() {}
+
+    public static boolean sameVariant(ItemStack first, ItemStack second) {
+        return ItemStack.isSameItemSameTags(first, second);
+    }
+
+    public static CompoundTag readBag(ItemStack bag) {
+        CompoundTag tag = bag.getTag();
+        if (tag == null) return new CompoundTag();
+        if (tag.contains("PackUpPages")) return Platform.TAGS.compound(tag, "PackUpPages");
+        return tag;
+    }
+
+    static LootPackage.Summary summarizeBag(ItemStack bag) {
+        return LootPackage.summarize(readBag(bag), "Count", 0);
+    }
+
+    public static void writeBag(ItemStack bag, CompoundTag data) {
+        bag.getOrCreateTag().put("PackUpPages", data);
+    }
+
+    public static CompoundTag writePages(List<NonNullList<ItemStack>> pages, RegistryAccess registries) {
+        CompoundTag root = new CompoundTag();
+        ListTag encodedPages = new ListTag();
+        for (List<ItemStack> page : pages) {
+            ListTag encodedItems = new ListTag();
+            for (int slot = 0; slot < page.size(); slot++) {
+                ItemStack stack = page.get(slot);
+                if (stack.isEmpty()) continue;
+                CompoundTag item = stack.save(new CompoundTag());
+                item.putInt("Slot", slot);
+                encodedItems.add(item);
+            }
+            CompoundTag encodedPage = new CompoundTag();
+            encodedPage.put("Items", encodedItems);
+            encodedPage.putInt("Size", Pages.SIZE);
+            encodedPages.add(encodedPage);
+        }
+        root.put("Pages", encodedPages);
+        return root;
+    }
+
+    public static Pages readPages(CompoundTag data, RegistryAccess registries) {
+        return readPages(data, registries, false);
+    }
+
+    static Pages readPages(CompoundTag data, RegistryAccess registries, boolean strict) {
+        Pages pages = new Pages();
+        for (Tag pageTag : Platform.TAGS.list(data, "Pages")) {
+            if (!(pageTag instanceof CompoundTag page)) continue;
+            var decoded = Pages.emptyPage();
+            for (Tag itemTag : Platform.TAGS.list(page, "Items")) {
+                if (!(itemTag instanceof CompoundTag item)) continue;
+                int slot = Platform.TAGS.number(item, "Slot", -1);
+                if (slot >= 0 && slot < Pages.SIZE) {
+                    ItemStack stack = ItemStack.of(item);
+                    if (stack.isEmpty() && strict) return new Pages();
+                    decoded.set(slot, stack);
+                }
+            }
+            pages.add(decoded);
+        }
+        return pages;
+    }
+}

@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "yagen.waitmydawn.pack_up.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "CompoundContainerAccess",
+    "valueio.BlockLootMixin",
+    "LootTableMixin",
+    "valueio.PlayerStorageMixin",
+    "lootr.valueio.LootrInventoryMixin",
+    "lootr.store.LootrGenerationMixin",
+    "create.fly.CreateBeltMixin",
+    "create.fly.CreateChuteMixin",
+    "lootr.store.LootrPersistenceMixin"
+  ],
+  "client": [
+    "valueio.ContainerInputMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

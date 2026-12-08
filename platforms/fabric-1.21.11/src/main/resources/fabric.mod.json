@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "name": "${mod_name}",
+  "version": "${mod_version}",
+  "description": "${mod_description}",
+  "authors": ["${mod_authors}"],
+  "license": "${mod_license}",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["yagen.waitmydawn.pack_up.PackUp"],
+    "client": ["yagen.waitmydawn.pack_up.setup.ClientSetup"]
+  },
+  "mixins": ["pack_up.mixins.json"],
+  "depends": {
+    "minecraft": "${minecraft_version}",
+    "java": "${java_requirement}",
+    "fabricloader": "${loader_requirement}",
+    "fabric-api": "${fabric_api_requirement}"
+  }
+}

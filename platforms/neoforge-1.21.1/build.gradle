@@ -1,0 +1,27 @@
+import net.neoforged.gradle.userdev.runtime.tasks.ClasspathSerializer
+
+plugins {
+    id 'java-library'
+    id 'net.neoforged.gradle.userdev' version '7.1.38'
+}
+
+ext.platformLoader = 'neoforge'
+apply from: '../../gradle/platform.gradle'
+apply from: '../../gradle/fml-common.gradle'
+
+repositories { mavenCentral() }
+dependencies { implementation "net.neoforged:neoforge:${loader_version}" }
+
+tasks.withType(ClasspathSerializer).configureEach {
+    // NeoGradle writes absolute paths, but its annotated input ignores file locations.
+    inputs.files(inputFiles).withPropertyName('classpathLocations').withPathSensitivity(PathSensitivity.ABSOLUTE)
+}
+
+runs {
+    configureEach {
+        workingDirectory layout.projectDirectory.dir('run').dir(name)
+        modSource sourceSets.main
+    }
+    client {}
+    server { argument '--nogui' }
+}
