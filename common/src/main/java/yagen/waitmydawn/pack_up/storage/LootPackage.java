@@ -8,11 +8,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import yagen.waitmydawn.pack_up.Platform;
+import yagen.waitmydawn.pack_up.menu.LootMenu;
 
 import java.util.Arrays;
 import java.util.function.Consumer;
@@ -30,6 +36,23 @@ public final class LootPackage {
 
     public static Pages contents(ItemStack bag, RegistryAccess registries) {
         return StackData.readPages(StackData.readBag(bag), registries, true);
+    }
+
+    public static Pages editableContents(ItemStack bag, RegistryAccess registries) {
+        return StackData.readPages(StackData.readBag(bag), registries, true, true);
+    }
+
+    public static boolean hasStoredItems(ItemStack bag) {
+        for (var entry : Platform.TAGS.list(StackData.readBag(bag), "Pages")) {
+            if (entry instanceof CompoundTag page && !Platform.TAGS.list(page, "Items").isEmpty()) return true;
+        }
+        return false;
+    }
+
+    public static boolean resistsDropDamage(ItemStack stack, DamageSource source) {
+        // Vanilla handles fire through the registered item properties.
+        return (source.is(DamageTypes.CACTUS) || source.is(DamageTypeTags.IS_EXPLOSION))
+                && stack.is(Platform.packageItem());
     }
 
     public static Component summaryTooltip(ItemStack bag) {
@@ -66,17 +89,36 @@ public final class LootPackage {
 
     public static ItemStack open(Level level, Player player, InteractionHand hand) {
         ItemStack bag = player.getItemInHand(hand);
-        if (player instanceof ServerPlayer server && restore(server, bag)) {
+        if (!(player instanceof ServerPlayer server) || server.isSpectator()) return bag;
+        if (player.isShiftKeyDown()) {
+            if (bag.getCount() != 1) return bag;
+            int slot = heldSlot(player.getInventory(), hand, bag);
+            if (slot >= 0) {
+                server.openMenu(new SimpleMenuProvider(
+                        (id, inventory, ignored) -> new LootMenu(id, inventory, hand, slot, bag),
+                        Component.translatable("item.pack_up.page_container")));
+            }
+        } else if (restore(server, bag)) {
             level.playSound(null, player.blockPosition(), SoundEvents.BUNDLE_DROP_CONTENTS, SoundSource.PLAYERS, 1.0F, 1.0F);
         }
         return bag;
+    }
+
+    private static int heldSlot(Inventory inventory, InteractionHand hand, ItemStack bag) {
+        if (hand == InteractionHand.OFF_HAND) return Inventory.SLOT_OFFHAND;
+        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+            if (inventory.getItem(slot) == bag) return slot;
+        }
+        return -1;
     }
 
     public static boolean restore(ServerPlayer player, ItemStack bag) {
         if (bag.getCount() != 1) return false;
         Pages pages = contents(bag, player.level().registryAccess());
         if (pages.entries().isEmpty()) return false;
-        ((PlayerStorage) player).packUp$pages().entries().addAll(pages.entries());
+        // Only the items still inside the package form the allowance of the recipient's new pages.
+        Pages storage = ((PlayerStorage) player).packUp$pages();
+        for (var page : pages.entries()) storage.add(page.items());
         bag.shrink(1);
         return true;
     }
@@ -84,7 +126,7 @@ public final class LootPackage {
     public static void transferMatching(Pages pages, Predicate<ItemStack> matches, ToIntFunction<ItemStack> insert,
                                         Consumer<ItemStack> onTransfer) {
         for (var page : pages.entries()) {
-            for (ItemStack item : page) {
+            for (ItemStack item : page.items()) {
                 if (item.isEmpty() || !matches.test(item)) continue;
                 while (!item.isEmpty()) {
                     int count = Math.min(item.getCount(), item.getMaxStackSize());

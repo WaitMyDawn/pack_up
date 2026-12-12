@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -17,8 +18,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import yagen.waitmydawn.pack_up.Platform;
 import yagen.waitmydawn.pack_up.storage.PackageBatch;
+import yagen.waitmydawn.pack_up.storage.LootPackage;
 import yagen.waitmydawn.pack_up.storage.Pages;
 import yagen.waitmydawn.pack_up.storage.PlayerStorage;
+import yagen.waitmydawn.pack_up.storage.StackData;
 
 import java.util.List;
 import java.util.Set;
@@ -36,33 +39,83 @@ public final class LootMenu extends AbstractContainerMenu {
 
     private final Player owner;
     private final Pages storage;
+    private final InteractionHand packageHand;
+    private final ItemStack heldPackage;
     private final PageView view = new PageView();
+    private Pages.Page visiblePage;
+    private int lockedSlot;
+    private boolean packageDirty;
     private int page;
     private int total;
 
     public LootMenu(int id, Inventory inventory) {
+        this(id, inventory, null, -1, ItemStack.EMPTY);
+    }
+
+    public LootMenu(int id, Inventory inventory, InteractionHand hand, int packageSlot, ItemStack bag) {
         super(Platform.menu(), id);
         owner = inventory.player;
-        storage = owner instanceof PlayerStorage data ? data.packUp$pages() : null;
+        packageHand = hand;
+        heldPackage = bag;
+        lockedSlot = packageSlot;
+        if (hand != null) {
+            storage = LootPackage.editableContents(bag, owner.level().registryAccess());
+        } else {
+            storage = owner instanceof PlayerStorage data ? data.packUp$pages() : null;
+        }
         for (int slot = 0; slot < Pages.SIZE; slot++) {
             int index = slot;
-            addSlot(new Slot(view, index, LootLayout.SLOT_LEFT + (slot % 9) * LootLayout.SLOT_SPACING,
-                    LootLayout.LOOT_SLOT_TOP + (slot / 9) * LootLayout.SLOT_SPACING) {
+            addSlot(new MenuSlot(view, index, LootLayout.SLOT_LEFT + (slot % 9) * LootLayout.SLOT_SPACING,
+                    LootLayout.LOOT_SLOT_TOP + (slot / 9) * LootLayout.SLOT_SPACING, LootLayout.SlotArea.CONTAINER) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return false;
+                    return getMaxStackSize(stack) > 0;
+                }
+
+                @Override
+                public int getMaxStackSize(ItemStack stack) {
+                    if (stack.isEmpty()) return 0;
+                    int limit = super.getMaxStackSize(stack);
+                    ItemStack present = getItem();
+                    int sameVariantCount = !present.isEmpty() && StackData.sameVariant(present, stack)
+                            ? present.getCount() : 0;
+                    if (sameVariantCount > limit || total == 0) return 0;
+                    // The visual menu predicts ordinary inventory clicks; only the server owns the allowance.
+                    if (storage == null) return limit;
+                    return (int) Math.min(limit, (long) sameVariantCount + visiblePage.remaining(stack));
                 }
             });
         }
         for (int slot = 0; slot < 27; slot++) {
-            addSlot(new Slot(inventory, slot + 9, LootLayout.SLOT_LEFT + (slot % 9) * LootLayout.SLOT_SPACING,
-                    LootLayout.INVENTORY_SLOT_TOP + (slot / 9) * LootLayout.SLOT_SPACING));
+            addSlot(new MenuSlot(inventory, slot + 9, LootLayout.SLOT_LEFT + (slot % 9) * LootLayout.SLOT_SPACING,
+                    LootLayout.INVENTORY_SLOT_TOP + (slot / 9) * LootLayout.SLOT_SPACING, LootLayout.SlotArea.INVENTORY));
         }
         for (int slot = 0; slot < 9; slot++) {
-            addSlot(new Slot(inventory, slot, LootLayout.SLOT_LEFT + slot * LootLayout.SLOT_SPACING,
-                    LootLayout.HOTBAR_SLOT_TOP));
+            addSlot(new MenuSlot(inventory, slot, LootLayout.SLOT_LEFT + slot * LootLayout.SLOT_SPACING,
+                    LootLayout.HOTBAR_SLOT_TOP, LootLayout.SlotArea.HOTBAR) {
+                @Override
+                public boolean mayPickup(Player player) {
+                    return getContainerSlot() != lockedSlot;
+                }
+
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return getContainerSlot() != lockedSlot;
+                }
+            });
         }
 
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return lockedSlot;
+            }
+
+            @Override
+            public void set(int value) {
+                lockedSlot = value;
+            }
+        });
         syncInt(() -> page, value -> page = value);
         syncInt(() -> total, value -> total = value);
         refresh();
@@ -95,16 +148,79 @@ public final class LootMenu extends AbstractContainerMenu {
         return total;
     }
 
+    public boolean canPack() {
+        return lockedSlot < 0;
+    }
+
     @Override
     public boolean stillValid(Player player) {
-        return player == owner;
+        return player == owner && (packageHand == null
+                || ownsPackage() && player.getItemInHand(packageHand) == heldPackage);
+    }
+
+    private boolean ownsPackage() {
+        return heldPackage.getCount() == 1 && owner.getInventory().getItem(lockedSlot) == heldPackage;
+    }
+
+    public boolean blocksClick(Player player, int menuSlot, int swapSlot) {
+        if (!stillValid(player)) return true;
+        if (canPack()) return false;
+        // Number-key and offhand swaps can access the player inventory without going through its menu slot.
+        return swapSlot == lockedSlot || (lockedSlot < Inventory.getSelectionSize()
+                && menuSlot == Pages.SIZE + 27 + lockedSlot);
+    }
+
+    @Override
+    public void broadcastChanges() {
+        savePackage();
+        super.broadcastChanges();
+    }
+
+    @Override
+    public void broadcastFullState() {
+        savePackage();
+        super.broadcastFullState();
+    }
+
+    @Override
+    public void removed(Player player) {
+        if (player instanceof ServerPlayer && player == owner && storage != null) {
+            cleanUpPages();
+        }
+        super.removed(player);
+    }
+
+    private void cleanUpPages() {
+        if (packageHand != null && !ownsPackage()) return;
+        boolean pruned = storage.entries().removeIf(Pages.Page::isEmpty);
+        if (packageHand != null && storage.entries().isEmpty()) {
+            // Item data from an unavailable mod can make a package unreadable without making it empty.
+            if (!pruned && LootPackage.hasStoredItems(heldPackage)) return;
+            owner.getInventory().setItem(lockedSlot, ItemStack.EMPTY);
+            owner.getInventory().setChanged();
+        } else {
+            if (pruned) markPageChanged();
+            savePackage();
+        }
+    }
+
+    private void markPageChanged() {
+        if (packageHand != null && total > 0) packageDirty = true;
+    }
+
+    private void savePackage() {
+        if (!packageDirty || !ownsPackage()) return;
+        StackData.writeBag(heldPackage, StackData.writeStorage(storage, owner.level().registryAccess()));
+        owner.getInventory().setChanged();
+        packageDirty = false;
     }
 
     private void refresh() {
         if (storage == null) return;
         total = storage.entries().size();
         page = Math.max(0, Math.min(page, total - 1));
-        view.items = total == 0 ? Pages.emptyPage() : storage.entries().get(page);
+        visiblePage = total == 0 ? null : storage.entries().get(page);
+        view.items = visiblePage == null ? Pages.emptyPage() : visiblePage.items();
     }
 
     @Override
@@ -113,17 +229,23 @@ public final class LootMenu extends AbstractContainerMenu {
     }
 
     public boolean clickMenuButton(Player player, int button, List<String> favorites) {
-        if (!(player instanceof ServerPlayer server) || player != owner) return false;
+        if (!(player instanceof ServerPlayer server) || !stillValid(player) || storage == null) return false;
         LootSort sort = LootSort.fromCommand(button);
         if (button >= 0 && button < total) page = button;
         else if (button == PREVIOUS) page--;
         else if (button == NEXT) page++;
         else if (button == FIRST) page = 0;
         else if (button == LAST) page = total - 1;
-        else if (button == PACK_PAGE || button == PACK_ALL) pack(server, button == PACK_ALL);
+        else if (button == PACK_PAGE || button == PACK_ALL) {
+            if (!canPack()) return false;
+            pack(server, button == PACK_ALL);
+        }
         else if (button <= TAKE_KIND && button > TAKE_KIND - Pages.SIZE) takeKind(TAKE_KIND - button);
-        else if (sort != null) sort.apply(storage.entries(), page, LootSort.allPages(button),
-                sort.favoritesFirst() ? Set.copyOf(favorites) : Set.of(), view.getMaxStackSize());
+        else if (sort != null) {
+            sort.apply(storage.entries(), page, LootSort.allPages(button),
+                    sort.favoritesFirst() ? Set.copyOf(favorites) : Set.of(), view.getMaxStackSize());
+            if (total > 0) markPageChanged();
+        }
         else return false;
         refresh();
         broadcastChanges();
@@ -133,7 +255,11 @@ public final class LootMenu extends AbstractContainerMenu {
     private void pack(ServerPlayer player, boolean all) {
         var pages = storage.entries();
         if (pages.isEmpty()) return;
-        if (all) pages.removeIf(Pages::isEmpty);
+        if (all) pages.removeIf(Pages.Page::isEmpty);
+        else if (pages.get(page).isEmpty()) {
+            pages.remove(page);
+            return;
+        }
         if (pages.isEmpty()) return;
         int first = all ? 0 : page;
         List<PackageBatch.Bundle> bundles = PackageBatch.prepare(
@@ -163,14 +289,13 @@ public final class LootMenu extends AbstractContainerMenu {
         if (selected.isEmpty()) return;
         Item item = selected.getItem();
         pages:
-        for (var items : storage.entries()) {
-            for (ItemStack stack : items) {
+        for (var entry : storage.entries()) {
+            for (ItemStack stack : entry.items()) {
                 if (!stack.is(item)) continue;
-                moveItemStackTo(stack, Pages.SIZE, slots.size(), false);
+                if (moveItemStackTo(stack, Pages.SIZE, slots.size(), false)) markPageChanged();
                 if (!hasRoomFor(item)) break pages;
             }
         }
-        storage.entries().removeIf(Pages::isEmpty);
     }
 
     private boolean hasRoomFor(Item item) {
@@ -183,24 +308,38 @@ public final class LootMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (index < 0 || index >= Pages.SIZE) return ItemStack.EMPTY;
+        if (!stillValid(player) || index < 0 || index >= slots.size()) return ItemStack.EMPTY;
         Slot slot = slots.get(index);
+        if (!slot.mayPickup(player)) return ItemStack.EMPTY;
         ItemStack source = slot.getItem();
+        if (source.isEmpty()) return ItemStack.EMPTY;
         ItemStack before = source.copy();
-        if (before.isEmpty() || !moveItemStackTo(source, Pages.SIZE, slots.size(), false)) return ItemStack.EMPTY;
+        boolean moved = index < Pages.SIZE
+                ? moveItemStackTo(source, Pages.SIZE, slots.size(), false)
+                : returnToPage(source);
+        if (!moved) return ItemStack.EMPTY;
         if (source.isEmpty()) slot.set(ItemStack.EMPTY);
         else slot.setChanged();
         slot.onTake(player, source);
         return before;
     }
 
-    @Override
-    public void removed(Player player) {
-        super.removed(player);
-        if (storage != null) storage.entries().removeIf(Pages::isEmpty);
+    private boolean returnToPage(ItemStack source) {
+        if (total == 0 || storage != null && visiblePage.remaining(source) == 0) return false;
+        int before = source.getCount();
+        // Use Slot's item-aware cap on every insertion, including merges on older game versions.
+        for (int pass = 0; pass < 2; pass++) {
+            for (int index = 0; index < Pages.SIZE && !source.isEmpty(); index++) {
+                Slot destination = slots.get(index);
+                if (pass == 0 ? StackData.sameVariant(destination.getItem(), source) : !destination.hasItem()) {
+                    destination.safeInsert(source);
+                }
+            }
+        }
+        return source.getCount() < before;
     }
 
-    private static final class PageView extends SimpleContainer {
+    private final class PageView extends SimpleContainer {
         private NonNullList<ItemStack> items = Pages.emptyPage();
 
         private PageView() {
@@ -215,16 +354,27 @@ public final class LootMenu extends AbstractContainerMenu {
         @Override
         public void setItem(int slot, ItemStack stack) {
             items.set(slot, stack);
+            markPageChanged();
         }
 
         @Override
         public ItemStack removeItem(int slot, int count) {
-            return net.minecraft.world.ContainerHelper.removeItem(items, slot, count);
+            ItemStack removed = net.minecraft.world.ContainerHelper.removeItem(items, slot, count);
+            if (!removed.isEmpty()) markPageChanged();
+            return removed;
         }
 
         @Override
         public ItemStack removeItemNoUpdate(int slot) {
-            return items.set(slot, ItemStack.EMPTY);
+            ItemStack removed = items.set(slot, ItemStack.EMPTY);
+            if (!removed.isEmpty()) markPageChanged();
+            return removed;
+        }
+
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            markPageChanged();
         }
     }
 }

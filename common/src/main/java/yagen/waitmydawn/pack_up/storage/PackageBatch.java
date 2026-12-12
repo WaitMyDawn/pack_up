@@ -1,7 +1,6 @@
 package yagen.waitmydawn.pack_up.storage;
 
 
-import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -23,12 +22,12 @@ public final class PackageBatch {
 
     public record Bundle(ItemStack item, int pages) {}
 
-    public static List<Bundle> prepare(List<NonNullList<ItemStack>> pages, RegistryAccess registries) {
+    public static List<Bundle> prepare(List<Pages.Page> pages, RegistryAccess registries) {
         List<Bundle> bundles = new ArrayList<>();
         ListTag items = new ListTag();
         int bytes = 32;
         for (var page : pages) {
-            if (Pages.isEmpty(page)) continue;
+            if (page.isEmpty()) continue;
             TagSize counter = new TagSize();
             CompoundTag encoded = StackData.writePages(List.of(page), registries);
             try {

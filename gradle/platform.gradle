@@ -51,12 +51,14 @@ tasks.named('processResources') {
 
 def hasValueIo = minecraft_version != '1.20.1' && minecraft_version != '1.21.1'
 def hasRenderExtraction = minecraft_version.startsWith('26.')
+def hasSlotWidgets = minecraft_version == '26.4'
 def hasComponents = platformLoader != 'forge'
 def createAdapter = [
     'forge-1.20.1': 'official',
     'neoforge-1.21.1': 'official',
     'fabric-1.21.11': 'fly',
-    'fabric-26.3': 'fly'
+    'fabric-26.3': 'fly',
+    'fabric-26.4': 'fly'
 ][projectDir.name]
 
 def sharedJava = commonProject.file('src/main/java')
@@ -68,10 +70,14 @@ def sharedSelection = [
     'client/input/legacy': !hasValueIo,
     'client/input/event': hasValueIo,
     'client/LootScreen.java': !hasValueIo,
-    'client/ExtractedLootScreen.java': hasRenderExtraction,
+    'client/AbstractExtractedLootScreen.java': hasRenderExtraction,
+    'client/ExtractedLootScreen.java': hasRenderExtraction && !hasSlotWidgets,
+    'menu/MenuSlot.java': !hasSlotWidgets,
     'mixin/legacy': !hasValueIo,
     'mixin/legacy/BlockLootMixin.java': minecraft_version == '1.21.1',
     'mixin/valueio': hasValueIo,
+    'mixin/PackageClickMixin.java': !hasRenderExtraction,
+    'mixin/valueio/PackageClickMixin.java': hasRenderExtraction,
     'network/legacy': minecraft_version == '1.21.1',
     'network/modern': hasValueIo,
     'network/ActionPayload.java': hasComponents,

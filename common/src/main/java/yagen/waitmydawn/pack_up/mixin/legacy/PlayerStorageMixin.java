@@ -26,7 +26,7 @@ abstract class PlayerStorageMixin implements PlayerStorage {
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
     private void packUp$save(CompoundTag input, CallbackInfo ci) {
-        input.put("pack_up_storage", StackData.writePages(packUp$storage.entries(), packUp$registries()));
+        input.put("pack_up_storage", StackData.writeStorage(packUp$storage, packUp$registries()));
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))

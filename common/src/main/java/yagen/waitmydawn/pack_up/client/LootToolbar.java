@@ -110,7 +110,7 @@ return Math.max(rightEdge - CONTROL_SIZE - PACKAGE_INSET, nextX() + CONTROL_SIZE
 
     private static int color(AbstractWidget control) {
         if (!control.active) return 0xffaaaaaa;
-        return control.isHoveredOrFocused() ? 0xffffffff : 0xffe0e0e0;
+        return control.isHovered() || control.isFocused() ? 0xffffffff : 0xffe0e0e0;
     }
 
     @FunctionalInterface

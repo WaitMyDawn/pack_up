@@ -19,5 +19,7 @@ public final class LootLayout {
     public static final int INVENTORY_SLOT_TOP = PLAYER_PANEL_TOP + (140 - PLAYER_PANEL_TEXTURE_Y);
     public static final int HOTBAR_SLOT_TOP = PLAYER_PANEL_TOP + (198 - PLAYER_PANEL_TEXTURE_Y);
 
+    enum SlotArea { CONTAINER, INVENTORY, HOTBAR }
+
     private LootLayout() {}
 }

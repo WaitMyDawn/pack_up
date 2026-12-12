@@ -7,8 +7,7 @@ public final class RegisteredItem {
     private RegisteredItem() {}
 
     public static Item create() {
-        var properties = new Item.Properties().stacksTo(1);
-        
+        var properties = new Item.Properties().stacksTo(1).fireResistant();
         return new PageContainerItem(properties);
     }
 }

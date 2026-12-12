@@ -126,9 +126,7 @@ public final class LootScreen extends AbstractContainerScreen<LootMenu> {
 
     private void pack(boolean all) {
         if (jump.isVisible()) endJump(false);
-        if (all || menu.slots.subList(0, Pages.SIZE).stream().anyMatch(slot -> slot.hasItem())) {
-            ScreenActions.send(menu, all ? LootMenu.PACK_ALL : LootMenu.PACK_PAGE);
-        }
+        ScreenActions.send(menu, all ? LootMenu.PACK_ALL : LootMenu.PACK_PAGE);
     }
 
     private void sort(boolean all) {
@@ -195,7 +193,8 @@ public final class LootScreen extends AbstractContainerScreen<LootMenu> {
         page.active = count > 0;
         previous.active = menu.page() > 0;
         next.active = menu.page() + 1 < count;
-        packageButton.active = count > 0;
+        packageButton.visible = menu.canPack();
+        packageButton.active = packageButton.visible && count > 0;
     }
 
     private int visiblePage() {
@@ -260,7 +259,7 @@ public final class LootScreen extends AbstractContainerScreen<LootMenu> {
         toolbar.drawArrow(font, draw, previous, "<");
         toolbar.drawPage(font, draw, page, visiblePage(), menu.total(), jump.isVisible());
         toolbar.drawArrow(font, draw, next, ">");
-        graphics.renderItem(packageIcon, packageButton.getX(), packageButton.getY());
+        if (packageButton.visible) graphics.renderItem(packageIcon, packageButton.getX(), packageButton.getY());
     }
 
     private void renderPanel(GuiGraphics graphics) {

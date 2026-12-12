@@ -1,8 +1,8 @@
 package yagen.waitmydawn.pack_up.menu;
 
-import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
+import yagen.waitmydawn.pack_up.storage.Pages;
 import yagen.waitmydawn.pack_up.storage.StackData;
 
 import java.util.ArrayList;
@@ -56,14 +56,14 @@ public enum LootSort {
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 
-    void apply(List<NonNullList<ItemStack>> pages, int currentPage, boolean all, Set<String> favorites, int slotLimit) {
+    void apply(List<Pages.Page> pages, int currentPage, boolean all, Set<String> favorites, int slotLimit) {
         if (pages.isEmpty()) return;
         Comparator<Entry> order = Comparator.comparing(Entry::favorite).reversed();
         if (byCount) order = order.thenComparing(Comparator.comparingInt((Entry entry) -> entry.stack().getCount()).reversed());
         order = order.thenComparing(Entry::id);
 
         for (var page : all ? pages : List.of(pages.get(currentPage))) {
-            sortPage(page, order, favorites, slotLimit);
+            sortPage(page.items(), order, favorites, slotLimit);
         }
     }
 

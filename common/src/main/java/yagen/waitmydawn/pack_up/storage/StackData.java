@@ -1,7 +1,7 @@
 package yagen.waitmydawn.pack_up.storage;
 
 
-import net.minecraft.core.NonNullList;
+import com.mojang.serialization.Codec;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 public final class StackData {
+    private static final Codec<List<ItemStack>> STACKS = ItemStack.CODEC.listOf();
     // Tooltip rendering can revisit the same immutable component every frame. Replacing bag data changes its identity.
     private static volatile CachedSummary lastSummary;
 
@@ -42,14 +43,22 @@ public final class StackData {
         bag.set(Platform.pageData(), CustomData.of(data));
     }
 
-    public static CompoundTag writePages(List<NonNullList<ItemStack>> pages, RegistryAccess registries) {
+    public static CompoundTag writeStorage(Pages storage, RegistryAccess registries) {
+        return writePages(storage.entries(), registries, true);
+    }
+
+    public static CompoundTag writePages(List<Pages.Page> pages, RegistryAccess registries) {
+        return writePages(pages, registries, false);
+    }
+
+    private static CompoundTag writePages(List<Pages.Page> pages, RegistryAccess registries, boolean includeAllowance) {
         var ops = registries.createSerializationContext(NbtOps.INSTANCE);
         CompoundTag root = new CompoundTag();
         ListTag encodedPages = new ListTag();
-        for (List<ItemStack> page : pages) {
+        for (Pages.Page page : pages) {
             ListTag encodedItems = new ListTag();
-            for (int slot = 0; slot < page.size(); slot++) {
-                ItemStack stack = page.get(slot);
+            for (int slot = 0; slot < Pages.SIZE; slot++) {
+                ItemStack stack = page.items().get(slot);
                 if (stack.isEmpty()) continue;
                 CompoundTag item = (CompoundTag) ItemStack.CODEC.encodeStart(ops, stack).getOrThrow();
                 item.putInt("Slot", slot);
@@ -58,6 +67,9 @@ public final class StackData {
             CompoundTag encodedPage = new CompoundTag();
             encodedPage.put("Items", encodedItems);
             encodedPage.putInt("Size", Pages.SIZE);
+            if (includeAllowance && page.needsSavedAllowance()) {
+                encodedPage.put(Pages.ALLOWANCE_KEY, STACKS.encodeStart(ops, page.allowance()).getOrThrow());
+            }
             encodedPages.add(encodedPage);
         }
         root.put("Pages", encodedPages);
@@ -69,6 +81,10 @@ public final class StackData {
     }
 
     static Pages readPages(CompoundTag data, RegistryAccess registries, boolean strict) {
+        return readPages(data, registries, strict, !strict);
+    }
+
+    static Pages readPages(CompoundTag data, RegistryAccess registries, boolean strict, boolean keepAllowance) {
         var ops = registries.createSerializationContext(NbtOps.INSTANCE);
         Pages pages = new Pages();
         for (Tag pageTag : Platform.TAGS.list(data, "Pages")) {
@@ -83,7 +99,12 @@ public final class StackData {
                     decoded.set(slot, stack.orElse(ItemStack.EMPTY));
                 }
             }
-            pages.add(decoded);
+            if (!keepAllowance) {
+                pages.add(decoded, List.of());
+                continue;
+            }
+            Tag allowance = page.get(Pages.ALLOWANCE_KEY);
+            pages.add(decoded, allowance == null ? decoded : STACKS.parse(ops, allowance).result().orElse(decoded));
         }
         return pages;
     }

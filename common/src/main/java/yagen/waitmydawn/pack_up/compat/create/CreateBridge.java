@@ -115,14 +115,14 @@ public final class CreateBridge {
 
     private static List<ItemStack> unload(ItemStack stack, ServerLevel level, Predicate<ItemStack> matches,
                                          int batch, Receiver receiver) {
-        var pages = LootPackage.contents(stack, level.registryAccess());
+        var pages = LootPackage.editableContents(stack, level.registryAccess());
         List<ItemStack> taken = new ArrayList<>();
         try {
             LootPackage.transferMatching(pages, matches, candidate -> insertBatch(receiver, candidate, batch), taken::add);
         } finally {
             if (!taken.isEmpty()) {
                 receiver.finish();
-                StackData.writeBag(stack, StackData.writePages(pages.entries(), level.registryAccess()));
+                StackData.writeBag(stack, StackData.writeStorage(pages, level.registryAccess()));
             }
         }
         return taken;

@@ -1,7 +1,6 @@
 package yagen.waitmydawn.pack_up.storage;
 
 
-import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -10,6 +9,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 import yagen.waitmydawn.pack_up.Platform;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class StackData {
@@ -34,13 +34,21 @@ public final class StackData {
         bag.getOrCreateTag().put("PackUpPages", data);
     }
 
-    public static CompoundTag writePages(List<NonNullList<ItemStack>> pages, RegistryAccess registries) {
+    public static CompoundTag writeStorage(Pages storage, RegistryAccess registries) {
+        return writePages(storage.entries(), true);
+    }
+
+    public static CompoundTag writePages(List<Pages.Page> pages, RegistryAccess registries) {
+        return writePages(pages, false);
+    }
+
+    private static CompoundTag writePages(List<Pages.Page> pages, boolean includeAllowance) {
         CompoundTag root = new CompoundTag();
         ListTag encodedPages = new ListTag();
-        for (List<ItemStack> page : pages) {
+        for (Pages.Page page : pages) {
             ListTag encodedItems = new ListTag();
-            for (int slot = 0; slot < page.size(); slot++) {
-                ItemStack stack = page.get(slot);
+            for (int slot = 0; slot < Pages.SIZE; slot++) {
+                ItemStack stack = page.items().get(slot);
                 if (stack.isEmpty()) continue;
                 CompoundTag item = stack.save(new CompoundTag());
                 item.putInt("Slot", slot);
@@ -49,6 +57,11 @@ public final class StackData {
             CompoundTag encodedPage = new CompoundTag();
             encodedPage.put("Items", encodedItems);
             encodedPage.putInt("Size", Pages.SIZE);
+            if (includeAllowance && page.needsSavedAllowance()) {
+                ListTag originals = new ListTag();
+                for (ItemStack stack : page.allowance()) originals.add(stack.save(new CompoundTag()));
+                encodedPage.put(Pages.ALLOWANCE_KEY, originals);
+            }
             encodedPages.add(encodedPage);
         }
         root.put("Pages", encodedPages);
@@ -60,6 +73,10 @@ public final class StackData {
     }
 
     static Pages readPages(CompoundTag data, RegistryAccess registries, boolean strict) {
+        return readPages(data, registries, strict, !strict);
+    }
+
+    static Pages readPages(CompoundTag data, RegistryAccess registries, boolean strict, boolean keepAllowance) {
         Pages pages = new Pages();
         for (Tag pageTag : Platform.TAGS.list(data, "Pages")) {
             if (!(pageTag instanceof CompoundTag page)) continue;
@@ -73,7 +90,17 @@ public final class StackData {
                     decoded.set(slot, stack);
                 }
             }
-            pages.add(decoded);
+            if (!keepAllowance) {
+                pages.add(decoded, List.of());
+            } else if (page.contains(Pages.ALLOWANCE_KEY, Tag.TAG_LIST)) {
+                List<ItemStack> originals = new ArrayList<>();
+                for (Tag entry : Platform.TAGS.list(page, Pages.ALLOWANCE_KEY)) {
+                    if (entry instanceof CompoundTag item) originals.add(ItemStack.of(item));
+                }
+                pages.add(decoded, originals);
+            } else {
+                pages.add(decoded);
+            }
         }
         return pages;
     }
