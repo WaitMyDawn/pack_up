@@ -1,7 +1,15 @@
 pluginManagement {
     repositories {
-        gradlePluginPortal()
         maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == 'net.fabricmc.fabric-loom') {
+                useModule("net.fabricmc:fabric-loom:${requested.version}")
+            }
+        }
     }
 }
 rootProject.name = 'pack-up-fabric-26.4'
