@@ -18,6 +18,7 @@
     "lootr.store.LootrPersistenceMixin"
   ],
   "client": [
+    "LootHoverMixin",
     "valueio.ContainerInputMixin"
   ],
   "injectors": {

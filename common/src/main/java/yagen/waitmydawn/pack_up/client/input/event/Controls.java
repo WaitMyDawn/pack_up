@@ -26,7 +26,8 @@ public final class Controls {
     public static boolean key(AbstractContainerScreen<?> screen, KeyEvent event) {
         if (screen.getMenu() instanceof LootMenu) return false;
         if (OPEN.matches(event)) return request(Actions.OPEN);
-        return CAPTURE.matches(event) && request(screen.getMenu().containerId);
+        return CAPTURE.matches(event) && Platform.send(new ClientAction(screen.getMenu().containerId,
+                event.hasShiftDown() ? ClientAction.DIRECT_CAPTURE : ClientAction.INPUT));
     }
 
     private static boolean request(int menu) {

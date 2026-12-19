@@ -16,6 +16,7 @@
     "lootr.nbt.LootrPersistenceMixin"
   ],
   "client": [
+    "LootHoverMixin",
     "legacy.ContainerInputMixin",
     "legacy.WorldInputMixin"
   ],

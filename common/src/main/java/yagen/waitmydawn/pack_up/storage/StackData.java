@@ -2,23 +2,48 @@ package yagen.waitmydawn.pack_up.storage;
 
 
 import com.mojang.serialization.Codec;
+import net.minecraft.network.chat.ComponentSerialization;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.component.CustomData;
 import yagen.waitmydawn.pack_up.Platform;
+import yagen.waitmydawn.pack_up.network.SearchUpdate;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
 public final class StackData {
+    public static void name(ItemStack stack, String name) {
+        if (name.isEmpty()) stack.remove(DataComponents.CUSTOM_NAME);
+        else stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+    }
+
     private static final Codec<List<ItemStack>> STACKS = ItemStack.CODEC.listOf();
     // Tooltip rendering can revisit the same immutable component every frame. Replacing bag data changes its identity.
     private static volatile CachedSummary lastSummary;
 
     private StackData() {}
+
+    public static String encodeSearchName(Component name) {
+        String json = ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, name).result()
+                .map(Object::toString).orElse("");
+        if (!json.isEmpty() && json.length() <= SearchUpdate.MAX_NAME_LENGTH) return json;
+        String text = name.getString();
+        return "!" + text.substring(0, Math.min(text.length(), SearchUpdate.MAX_NAME_LENGTH - 1));
+    }
+
+    public static String decodeSearchName(String value) {
+        if (value.startsWith("!")) return value.substring(1);
+        return ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(value)).result()
+                .map(Component::getString).orElse("");
+    }
 
     public static boolean sameVariant(ItemStack first, ItemStack second) {
         return ItemStack.isSameItemSameComponents(first, second);

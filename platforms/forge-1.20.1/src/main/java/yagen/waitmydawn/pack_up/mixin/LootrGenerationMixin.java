@@ -13,7 +13,8 @@ import yagen.waitmydawn.pack_up.loot.LootOrigin;
 @Pseudo
 @Mixin(targets = "noobanidus.mods.lootr.data.ChestData", remap = false)
 abstract class LootrGenerationMixin {
-    @Inject(method = "createInventory", at = @At("RETURN"))
+    // Lootr creates personal inventories through different overloads for blocks and entities.
+    @Inject(method = "createInventory*", at = @At("RETURN"))
     private void packUp$acceptGeneratedInventory(CallbackInfoReturnable<Object> cir) {
         if (cir.getReturnValue() instanceof Container inventory && inventory instanceof LootOrigin source) {
             source.packUp$origin().generated(LootCapture.contents(inventory));

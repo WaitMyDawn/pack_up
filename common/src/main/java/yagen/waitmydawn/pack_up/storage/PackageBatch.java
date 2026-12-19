@@ -23,6 +23,15 @@ public final class PackageBatch {
     public record Bundle(ItemStack item, int pages) {}
 
     public static List<Bundle> prepare(List<Pages.Page> pages, RegistryAccess registries) {
+        return prepare(pages, registries, Integer.MAX_VALUE);
+    }
+
+    public static ItemStack prepareSingle(List<Pages.Page> pages, RegistryAccess registries) {
+        List<Bundle> bundles = prepare(pages, registries, 1);
+        return bundles.isEmpty() ? ItemStack.EMPTY : bundles.get(0).item();
+    }
+
+    private static List<Bundle> prepare(List<Pages.Page> pages, RegistryAccess registries, int maxBundles) {
         List<Bundle> bundles = new ArrayList<>();
         ListTag items = new ListTag();
         int bytes = 32;
@@ -37,6 +46,7 @@ public final class PackageBatch {
             }
             if (counter.bytes + 32 > MAX_BYTES) return List.of();
             if (!items.isEmpty() && bytes + counter.bytes > MAX_BYTES) {
+                if (bundles.size() + 1 >= maxBundles) return List.of();
                 bundles.add(bundle(items));
                 items = new ListTag();
                 bytes = 32;

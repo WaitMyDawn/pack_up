@@ -55,6 +55,12 @@ public final class LootPackage {
                 && stack.is(Platform.packageItem());
     }
 
+    public static boolean blocksCreativePickup(ItemStack stack, Player player) {
+        // Packages are unstackable, and creative pickup clears a stack when insertion fails.
+        return player.getAbilities().instabuild && stack.is(Platform.packageItem())
+                && player.getInventory().getFreeSlot() < 0;
+    }
+
     public static Component summaryTooltip(ItemStack bag) {
         Summary summary = StackData.summarizeBag(bag);
         return Component.translatable("tooltip.pack_up.page_container.summary", summary.pages(), summary.items())
@@ -96,7 +102,7 @@ public final class LootPackage {
             if (slot >= 0) {
                 server.openMenu(new SimpleMenuProvider(
                         (id, inventory, ignored) -> new LootMenu(id, inventory, hand, slot, bag),
-                        Component.translatable("item.pack_up.page_container")));
+                        bag.getHoverName()));
             }
         } else if (restore(server, bag)) {
             level.playSound(null, player.blockPosition(), SoundEvents.BUNDLE_DROP_CONTENTS, SoundSource.PLAYERS, 1.0F, 1.0F);

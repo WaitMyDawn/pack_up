@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import yagen.waitmydawn.pack_up.menu.LootMenu;
 import yagen.waitmydawn.pack_up.storage.Pages;
@@ -42,7 +43,12 @@ public final class ExtractedLootScreen extends AbstractExtractedLootScreen {
         };
         for (var slot : menu.slots) {
             var tooltip = slot.index < Pages.SIZE ? lootTooltip : defaultTooltip;
-            widgets.add(new SlotWidget(slot, minecraft, imageWidth, leftPos, topPos, tooltip));
+            widgets.add(new SlotWidget(slot, minecraft, imageWidth, leftPos, topPos, tooltip) {
+                @Override
+                protected void extractSlotHighlight(GuiGraphicsExtractor graphics, Identifier sprite) {
+                    if (!ReturnHighlight.replacesVanilla(menu, slot)) super.extractSlotHighlight(graphics, sprite);
+                }
+            });
         }
         setSlotWidgets(widgets);
     }
@@ -56,7 +62,15 @@ public final class ExtractedLootScreen extends AbstractExtractedLootScreen {
     @Override
     public void extractContents(GuiGraphicsExtractor graphics) {
         super.extractContents(graphics);
+        var window = minecraft.getWindow();
+        renderReturnHighlight(graphics, minecraft.mouseHandler.getScaledXPos(window),
+                minecraft.mouseHandler.getScaledYPos(window));
         renderToolbar(graphics);
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
+        renderLootLabels(graphics);
     }
 
     @Override

@@ -12,6 +12,6 @@ import yagen.waitmydawn.pack_up.client.input.legacy.Controls;
 abstract class ContainerInputMixin {
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void packUp$handleKeys(int key, int scan, int modifiers, CallbackInfoReturnable<Boolean> cir) {
-        if (Controls.key((AbstractContainerScreen<?>) (Object) this, key, scan)) cir.setReturnValue(true);
+        if (Controls.key((AbstractContainerScreen<?>) (Object) this, key, scan, modifiers)) cir.setReturnValue(true);
     }
 }

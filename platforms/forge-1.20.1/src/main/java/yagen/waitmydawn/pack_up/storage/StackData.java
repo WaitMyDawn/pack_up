@@ -1,6 +1,7 @@
 package yagen.waitmydawn.pack_up.storage;
 
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -8,12 +9,30 @@ import net.minecraft.nbt.Tag;
 
 import net.minecraft.world.item.ItemStack;
 import yagen.waitmydawn.pack_up.Platform;
+import yagen.waitmydawn.pack_up.network.SearchUpdate;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class StackData {
+    public static void name(ItemStack stack, String name) {
+        if (name.isEmpty()) stack.resetHoverName();
+        else stack.setHoverName(net.minecraft.network.chat.Component.literal(name));
+    }
+
     private StackData() {}
+
+    public static String encodeSearchName(Component name) {
+        String json = Component.Serializer.toJson(name);
+        if (!json.isEmpty() && json.length() <= SearchUpdate.MAX_NAME_LENGTH) return json;
+        String text = name.getString();
+        return "!" + text.substring(0, Math.min(text.length(), SearchUpdate.MAX_NAME_LENGTH - 1));
+    }
+
+    public static String decodeSearchName(String value) {
+        if (value.startsWith("!")) return value.substring(1);
+        return Component.Serializer.fromJson(value).getString();
+    }
 
     public static boolean sameVariant(ItemStack first, ItemStack second) {
         return ItemStack.isSameItemSameTags(first, second);

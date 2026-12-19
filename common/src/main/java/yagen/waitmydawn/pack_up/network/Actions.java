@@ -17,16 +17,22 @@ public final class Actions {
     public static void handle(ServerPlayer player, ClientAction action) {
         int menuId = action.menuId();
         if (player.isSpectator()) return;
-        if (action.button() != ClientAction.INPUT) {
+        if (action.button() != ClientAction.INPUT && action.button() != ClientAction.DIRECT_CAPTURE) {
             if (player.containerMenu.containerId == menuId && player.containerMenu instanceof LootMenu loot) {
-                loot.clickMenuButton(player, action.button(), action.favorites());
+                if (action.button() == ClientAction.RENAME) loot.renamePackage(player, action.name());
+                else if (action.button() == ClientAction.RETURN_PREVIEW) loot.previewReturn(player, action.query());
+                else if (action.button() == ClientAction.SEARCH_OPEN || action.button() == ClientAction.SEARCH_CLOSE) {
+                    loot.setSearchOpen(player, action.button() == ClientAction.SEARCH_OPEN);
+                }
+                else loot.clickMenuButton(player, action.button(), action.favorites());
             }
-        } else if (menuId == OPEN) {
+        } else if (action.button() == ClientAction.INPUT && menuId == OPEN) {
             if (!(player.containerMenu instanceof LootMenu)) {
                 player.openMenu(new SimpleMenuProvider(
                         (id, inventory, ignored) -> new LootMenu(id, inventory), Component.translatable("menu.pack_up.title")));
             }
-        } else if (player.containerMenu.containerId == menuId && LootCapture.capture(player, player.containerMenu)) {
+        } else if (player.containerMenu.containerId == menuId && LootCapture.capture(player, player.containerMenu,
+                action.button() == ClientAction.DIRECT_CAPTURE)) {
             player.level().playSound(null, player.blockPosition(), SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 1.0F, 1.0F);
         }
     }

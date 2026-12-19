@@ -32,12 +32,17 @@ abstract class AbstractExtractedLootScreen extends AbstractContainerScreen<LootM
     private ToolbarControl page;
     private AbstractWidget next;
     private ToolbarControl packageButton;
+    private String packageHint;
     private AbstractWidget sortButton;
     private EditBox jump;
+    private PackageTitle packageTitle;
+    private final ReturnHighlight returnHighlight = new ReturnHighlight();
+    private final LootSearch search;
 
     AbstractExtractedLootScreen(LootMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, LootLayout.WIDTH, LootLayout.HEIGHT);
         inventoryLabelY = LootLayout.PLAYER_PANEL_TOP + 2;
+        search = new LootSearch(menu);
     }
 
     @Override
@@ -54,7 +59,8 @@ abstract class AbstractExtractedLootScreen extends AbstractContainerScreen<LootM
         page = control("page", "page", toolbar.pageX(), navigationY, toolbar.pageWidth(), navigationHeight, true, ignored -> beginJump());
         next = control("next", "next_controls", toolbar.nextX(), navigationY, LootToolbar.CONTROL_SIZE, navigationHeight, true,
                 shift -> navigate(shift ? LootMenu.LAST : LootMenu.NEXT));
-        packageButton = control("package", "package_controls", toolbar.packageX(), toolbar.packageY(),
+        packageHint = ScreenActions.packageHint(menu);
+        packageButton = control("package", packageHint, toolbar.packageX(), toolbar.packageY(),
                 LootToolbar.CONTROL_SIZE, LootToolbar.CONTROL_SIZE, false, this::pack);
         sortButton = control("sort", "sort_controls", toolbar.sortX(), toolbar.packageY(),
                 LootToolbar.CONTROL_SIZE, LootToolbar.CONTROL_SIZE, true, this::sort);
@@ -66,6 +72,24 @@ abstract class AbstractExtractedLootScreen extends AbstractContainerScreen<LootM
         jump.setMaxLength(10);
         jump.setResponder(this::positionJump);
         jump.setVisible(false);
+        packageTitle = addRenderableWidget(new PackageTitle(font, leftPos + titleLabelX - 4,
+                topPos + titleLabelY - 2, LootSearch.TOGGLE_X - titleLabelX));
+        addRenderableWidget(search.createField(font, leftPos, topPos));
+        int searchY = topPos + LootSearch.BUTTON_Y;
+        int size = LootSearch.BUTTON_SIZE;
+        var searchButton = control("search", "search", leftPos + LootSearch.TOGGLE_X, searchY, size, size, true, ignored -> {
+            if (jump.isVisible()) endJump(false);
+            if (packageTitle.isVisible()) packageTitle.finish(menu, false);
+            search.toggle(this::setFocused);
+        });
+        var previousMatch = control("search_previous", "search_previous", leftPos + LootSearch.PREVIOUS_X, searchY, size, size, true,
+                ignored -> search.navigate(false));
+        var nextMatch = control("search_next", "search_next", leftPos + LootSearch.NEXT_X, searchY, size, size, true,
+                ignored -> search.navigate(true));
+        search.bindButtons(searchButton, previousMatch, nextMatch, shown -> {
+            previousMatch.setControlVisible(shown);
+            nextMatch.setControlVisible(shown);
+        });
         updateControls();
     }
 
@@ -149,6 +173,11 @@ abstract class AbstractExtractedLootScreen extends AbstractContainerScreen<LootM
         sortButton.playDownSound(Minecraft.getInstance().getSoundManager());
     }
 
+    private void choosePages() {
+        if (jump.isVisible()) endJump(false);
+        ScreenActions.send(menu, LootMenu.PACK_SELECTED);
+    }
+
     private void beginJump() {
         jump.setValue(Integer.toString(menu.page() + 1));
         positionJump(jump.getValue());
@@ -176,6 +205,7 @@ abstract class AbstractExtractedLootScreen extends AbstractContainerScreen<LootM
     @Override
     protected void containerTick() {
         super.containerTick();
+        search.tick();
         updateControls();
     }
 
@@ -197,7 +227,12 @@ abstract class AbstractExtractedLootScreen extends AbstractContainerScreen<LootM
         previous.active = menu.page() > 0;
         next.active = menu.page() + 1 < count;
         packageButton.setControlVisible(menu.canPack());
-        packageButton.active = menu.canPack() && count > 0;
+        packageButton.active = menu.canPack() && (count > 0 || menu.selectingPages());
+        var hint = ScreenActions.packageHint(menu);
+        if (!hint.equals(packageHint)) {
+            packageHint = hint;
+            packageButton.setTooltip(Tooltip.create(ScreenActions.label(hint)));
+        }
     }
 
     private int visiblePage() {
@@ -206,6 +241,20 @@ abstract class AbstractExtractedLootScreen extends AbstractContainerScreen<LootM
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (search.field().isFocused()) {
+            int key = event.key();
+            if (key == InputConstants.KEY_ESCAPE) search.toggle(this::setFocused);
+            else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) search.navigate(true);
+            else search.field().keyPressed(event);
+            return true;
+        }
+        if (packageTitle.isVisible()) {
+            if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER || event.key() == InputConstants.KEY_ESCAPE) {
+                packageTitle.finish(menu, event.key() != InputConstants.KEY_ESCAPE);
+                setFocused(null);
+            } else packageTitle.keyPressed(event);
+            return true;
+        }
         if (jump.isVisible()) {
             if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
                 endJump(true);
@@ -222,6 +271,19 @@ abstract class AbstractExtractedLootScreen extends AbstractContainerScreen<LootM
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (packageTitle.isVisible() && !packageTitle.isMouseOver(event.x(), event.y())) {
+            packageTitle.finish(menu, false);
+            setFocused(null);
+        } else if (!search.isOpen() && !packageTitle.isVisible() && event.button() == InputConstants.MOUSE_BUTTON_LEFT && packageTitle.pointsAt(menu, title, event.x(), event.y())) {
+            if (jump.isVisible()) endJump(false);
+            packageTitle.begin(menu, title);
+            setFocused(packageTitle);
+            return true;
+        }
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && packageButton.active && menu.canPack() && packageButton.isMouseOver(event.x(), event.y())) {
+            choosePages();
+            return true;
+        }
         if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && sortButton.isMouseOver(event.x(), event.y())) {
             cycleSort();
             return true;
@@ -236,21 +298,42 @@ abstract class AbstractExtractedLootScreen extends AbstractContainerScreen<LootM
             }
         }
         boolean wasEditing = jump.isVisible();
+        boolean wasSearching = search.isOpen();
         boolean handled = super.mouseClicked(event, doubleClick);
         if (jump.isVisible()) {
             if (!wasEditing) setFocused(jump);
             else if (!jump.isFocused()) endJump(false);
         }
+        if (!wasSearching && search.isOpen()) setFocused(search.field());
         return handled;
+    }
+
+    protected final void renderLootLabels(GuiGraphicsExtractor graphics) {
+        if (!search.isOpen() && menu.canPack()) {
+            graphics.text(font, title, titleLabelX, titleLabelY, 0xff404040, false);
+        } else if (!search.isOpen() && !packageTitle.isVisible()) {
+            graphics.text(font, packageTitle.caption(menu, title), titleLabelX, titleLabelY, 0xff404040, false);
+        }
+        graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xff404040, false);
+    }
+
+    protected final void renderReturnHighlight(GuiGraphicsExtractor graphics, double x, double y) {
+        search.highlight(graphics::fill, leftPos, topPos, x, y);
+        returnHighlight.render(menu, graphics::fill, leftPos, topPos, x, y,
+                Platform.shiftDown());
     }
 
     protected final void renderToolbar(GuiGraphicsExtractor graphics) {
         LootToolbar.TextRenderer draw = (text, x, y, color) -> graphics.text(font, text, x, y, color, true);
+        search.render(font, (text, x, y, color) -> graphics.text(font, text, x, y, color, false), graphics::fill);
         toolbar.drawSort(graphics::fill, sortButton, ScreenActions.sortMode());
         toolbar.drawArrow(font, draw, previous, "<");
         toolbar.drawPage(font, draw, page, visiblePage(), menu.total(), jump.isVisible());
         toolbar.drawArrow(font, draw, next, ">");
-        if (menu.canPack()) graphics.item(packageIcon, packageButton.getX(), packageButton.getY());
+        if (menu.canPack()) {
+            graphics.item(packageIcon, packageButton.getX(), packageButton.getY());
+            toolbar.drawPackageSelection(graphics::fill, packageButton, menu);
+        }
     }
 
     protected final void renderPanel(GuiGraphicsExtractor graphics) {

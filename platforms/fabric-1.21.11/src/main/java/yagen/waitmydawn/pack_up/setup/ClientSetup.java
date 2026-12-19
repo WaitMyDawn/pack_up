@@ -10,10 +10,13 @@ import yagen.waitmydawn.pack_up.client.input.event.Controls;
 import yagen.waitmydawn.pack_up.client.LootScreen;
 import yagen.waitmydawn.pack_up.network.ActionPayload;
 import yagen.waitmydawn.pack_up.network.ClientAction;
+import yagen.waitmydawn.pack_up.network.SearchPayload;
 
 public final class ClientSetup implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        ClientPlayNetworking.registerGlobalReceiver(SearchPayload.TYPE,
+                (payload, context) -> payload.update().deliver(context.player()));
         KeyBindingHelper.registerKeyBinding(Controls.OPEN);
         KeyBindingHelper.registerKeyBinding(Controls.CAPTURE);
         MenuScreens.register(Platform.menu(), LootScreen::new);

@@ -28,10 +28,11 @@ public final class Controls {
                 && OPEN.matches(key, scan) && request(Actions.OPEN);
     }
 
-    public static boolean key(AbstractContainerScreen<?> screen, int key, int scan) {
+    public static boolean key(AbstractContainerScreen<?> screen, int key, int scan, int modifiers) {
         if (screen.getMenu() instanceof LootMenu) return false;
         if (OPEN.matches(key, scan)) return request(Actions.OPEN);
-        return CAPTURE.matches(key, scan) && request(screen.getMenu().containerId);
+        return CAPTURE.matches(key, scan) && Platform.send(new ClientAction(screen.getMenu().containerId,
+                (modifiers & GLFW.GLFW_MOD_SHIFT) != 0 ? ClientAction.DIRECT_CAPTURE : ClientAction.INPUT));
     }
 
     private static boolean request(int menu) {

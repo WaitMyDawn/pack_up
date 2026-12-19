@@ -2,6 +2,7 @@ package yagen.waitmydawn.pack_up.client;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
+import yagen.waitmydawn.pack_up.menu.LootMenu;
 import yagen.waitmydawn.pack_up.menu.LootSort;
 
 record LootToolbar(int centerX, int panelTop, int rightEdge, int pageWidth) {
@@ -85,6 +86,23 @@ return Math.max(rightEdge - CONTROL_SIZE - PACKAGE_INSET, nextX() + CONTROL_SIZE
             draw.fill(x + 10, y + 1, x + 11, y + 7, foreground);
             draw.fill(x + 9, y + 6, x + 12, y + 7, foreground);
             draw.fill(x + 10, y + 7, x + 11, y + 8, foreground);
+        }
+    }
+
+    void drawPackageSelection(RectRenderer draw, AbstractWidget control, LootMenu menu) {
+        if (!menu.selectingPages()) return;
+        int x = control.getX() + 9;
+        int y = control.getY() + 9;
+        int border = menu.selectionFailed() || menu.selectionInventoryFull() ? 0xffe58a83 : 0xffdddddd;
+        draw.fill(x, y, x + 7, y + 7, border);
+        draw.fill(x + 1, y + 1, x + 6, y + 6, 0xff303030);
+        if (menu.pageSelected()) {
+            int check = 0xff91e6a3;
+            draw.fill(x + 1, y + 3, x + 2, y + 4, check);
+            draw.fill(x + 2, y + 4, x + 3, y + 5, check);
+            draw.fill(x + 3, y + 3, x + 4, y + 4, check);
+            draw.fill(x + 4, y + 2, x + 5, y + 3, check);
+            draw.fill(x + 5, y + 1, x + 6, y + 2, check);
         }
     }
 

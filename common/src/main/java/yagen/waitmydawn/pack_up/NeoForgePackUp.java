@@ -12,6 +12,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import yagen.waitmydawn.pack_up.menu.LootMenu;
 import yagen.waitmydawn.pack_up.network.ActionPayload;
 import yagen.waitmydawn.pack_up.network.Actions;
+import yagen.waitmydawn.pack_up.network.SearchPayload;
 
 import java.util.function.Supplier;
 
@@ -38,6 +39,7 @@ public final class NeoForgePackUp {
                             if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
                                 Actions.handle(player, payload.action());
                             }
-                        }));
+                        }).optional().playToClient(SearchPayload.TYPE, SearchPayload.CODEC,
+                        (payload, context) -> payload.update().deliver(context.player())));
     }
 }

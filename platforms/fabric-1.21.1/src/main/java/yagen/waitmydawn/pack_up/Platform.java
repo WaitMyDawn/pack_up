@@ -1,5 +1,7 @@
 package yagen.waitmydawn.pack_up;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.component.DataComponentType;
@@ -11,6 +13,8 @@ import yagen.waitmydawn.pack_up.menu.LootMenu;
 import yagen.waitmydawn.pack_up.network.ActionPayload;
 import yagen.waitmydawn.pack_up.network.Actions;
 import yagen.waitmydawn.pack_up.network.ClientAction;
+import yagen.waitmydawn.pack_up.network.SearchUpdate;
+import yagen.waitmydawn.pack_up.network.SearchPayload;
 import yagen.waitmydawn.pack_up.network.legacy.Ids;
 import yagen.waitmydawn.pack_up.storage.TagAccess;
 import yagen.waitmydawn.pack_up.storage.legacy.LegacyTags;
@@ -43,9 +47,14 @@ public final class Platform {
     }
 
     static void registerNetwork() {
+        PayloadTypeRegistry.playS2C().register(SearchPayload.TYPE, SearchPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(ActionPayload.TYPE, ActionPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
                 (payload, context) -> Actions.handle(context.player(), payload.action()));
+    }
+
+    public static void sendSearch(ServerPlayer player, SearchUpdate update) {
+        ServerPlayNetworking.send(player, new SearchPayload(update));
     }
 
     public static boolean send(ClientAction action) {

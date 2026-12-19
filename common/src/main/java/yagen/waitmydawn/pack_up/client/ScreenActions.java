@@ -23,6 +23,12 @@ final class ScreenActions {
         Platform.send(new ClientAction(menu.containerId, button));
     }
 
+    static String packageHint(LootMenu menu) {
+        if (menu.selectionInventoryFull()) return "package_selection_full";
+        if (menu.selectionFailed()) return "package_selection_failed";
+        return menu.selectingPages() ? "package_selection" : "package_controls";
+    }
+
     static LootSort sortMode() {
         return sort;
     }

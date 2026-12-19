@@ -17,6 +17,7 @@
     "create.official.CreateChuteMixin"
   ],
   "client": [
+    "LootHoverMixin",
     "legacy.ContainerInputMixin",
     "legacy.WorldInputMixin"
   ],

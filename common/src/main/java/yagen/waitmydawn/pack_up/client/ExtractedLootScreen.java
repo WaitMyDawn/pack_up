@@ -47,7 +47,13 @@ public final class ExtractedLootScreen extends AbstractExtractedLootScreen {
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractContents(graphics, mouseX, mouseY, partialTick);
+        renderReturnHighlight(graphics, mouseX, mouseY);
         renderToolbar(graphics);
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        renderLootLabels(graphics);
     }
 
     @Override
